@@ -5,20 +5,34 @@ const cors = require('cors');
 const app = express();
 
 // Middleware
-app.use(cors()); 
-app.use(express.json()); 
+app.use(cors());
+app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Test Route
-app.get('/api/status', (req, res) => {
-    res.json({ message: "Backend is running!" });
+// Health check
+app.get('/api/status', (_req, res) => {
+  res.json({ message: 'Backend is running!' });
 });
 
-// Mount the Certificate Routes
-// This maps all routes in certificateRoutes.js to start with /api/certificates
+// Certificate routes (/api/certificates/...)
 app.use('/api/certificates', require('./routes/certificateRoutes'));
 
-const PORT = 5000;
+// Return clean JSON for upload/Multer and unexpected errors
+app.use((err, _req, res, _next) => {
+  if (!err) {
+    return res.status(500).json({ status: 'ERROR', valid: false, message: 'Server error.' });
+  }
+  const statusCode =
+    err.name === 'MulterError' || err.message === 'Only PDF files are allowed.' ? 400 : 500;
+  return res.status(statusCode).json({
+    status: 'ERROR',
+    valid: false,
+    error: err.message,
+    message: err.message,
+  });
+});
+
+const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
-    console.log(`Server is successfully running on http://localhost:${PORT}`);
+  console.log(`Server is successfully running on http://localhost:${PORT}`);
 });

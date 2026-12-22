@@ -1,73 +1,134 @@
-const crypto = require('crypto');
 const fs = require('fs');
-const pinataSDK = require('@pinata/sdk'); // Using the correct Node.js SDK
-const { ethers } = require('ethers');
-
-// Initialize Pinata using the Node SDK syntax
-const pinata = new pinataSDK({ pinataJWTKey: process.env.PINATA_JWT });
-
-// Smart contract ABI
-const contractABI = [
-    "function mintCertificate(address to, string memory studentRegNo, string memory ipfsHash, string memory docHash) public returns (uint256)"
-];
+const { pinPdfToIpfs } = require('../services/ipfsService');
+const { mintOnChain, revokeOnChain } = require('../services/blockchainService');
+const store = require('../services/certificateStore');
+const { analyzePdfBuffer } = require('../services/pdfAnalyzer');
+const { verifyQrPayload, verifyPdfBuffer } = require('../services/verificationService');
+const { sha256Buffer } = require('../utils/hashUtils');
 
 const issueCertificate = async (req, res) => {
-    try {
-        if (!req.file) {
-            return res.status(400).json({ error: 'No PDF file provided.' });
-        }
-
-        const { studentRegNo } = req.body; 
-        const filePath = req.file.path;
-
-        // 1. Calculate SHA-256 Fingerprint
-        const fileBuffer = fs.readFileSync(filePath);
-        const hashSum = crypto.createHash('sha256');
-        hashSum.update(fileBuffer);
-        const sha256Fingerprint = hashSum.digest('hex');
-
-        // 2. Upload to Pinata IPFS using Node.js readable streams
-        console.log("Uploading to Pinata...");
-        const readableStreamForFile = fs.createReadStream(filePath);
-        
-        const uploadResult = await pinata.pinFileToIPFS(readableStreamForFile, {
-            pinataMetadata: {
-                name: req.file.originalname // Keeps the original PDF name in your Pinata dashboard
-            }
-        });
-        
-        const ipfsCID = uploadResult.IpfsHash; // The SDK returns 'IpfsHash'
-        console.log("IPFS CID:", ipfsCID);
-
-        // Clean up temp file from the server
-        fs.unlinkSync(filePath);
-
-        // 3. Smart Contract Mint
-        /* NOTE: Uncomment this block when Ashwin provides the contract address
-        console.log("Connecting to Sepolia Testnet...");
-        const provider = new ethers.JsonRpcProvider(process.env.ALCHEMY_SEPOLIA_URL);
-        const wallet = new ethers.Wallet(process.env.ADMIN_PRIVATE_KEY, provider);
-        const contract = new ethers.Contract(process.env.CONTRACT_ADDRESS, contractABI, wallet);
-
-        console.log("Minting transaction initiated...");
-        const tx = await contract.mintCertificate(wallet.address, studentRegNo, ipfsCID, sha256Fingerprint);
-        const receipt = await tx.wait();
-        console.log(`Minted successfully! Tx Hash: ${receipt.hash}`);
-        */
-
-        res.json({
-            message: "Certificate issued and pinned to IPFS successfully!",
-            sha256Fingerprint: sha256Fingerprint,
-            ipfsCID: ipfsCID,
-            // transactionHash: receipt.hash 
-        });
-
-    } catch (error) {
-        console.error("Issuance Error:", error);
-        res.status(500).json({ error: "Failed to process certificate." });
+  const filePath = req.file?.path;
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No PDF file provided.' });
     }
+
+    const {
+      studentRegNo,
+      certificateId,
+      studentName,
+      course,
+      graduationYear,
+      institutionName,
+      recipientAddress,
+    } = req.body;
+
+    const fileBuffer = fs.readFileSync(filePath);
+    const sha256Fingerprint = sha256Buffer(fileBuffer);
+    const pdfProfile = await analyzePdfBuffer(fileBuffer);
+
+    const ipfsCID = await pinPdfToIpfs(filePath, req.file.originalname);
+    const mintResult = await mintOnChain(ipfsCID, recipientAddress);
+
+    store.saveRecord({
+      tokenId: mintResult.tokenId,
+      certificateId: certificateId || null,
+      studentName: studentName || null,
+      studentRegNo: studentRegNo || null,
+      extractedRegNo: pdfProfile.extractedRegNo,
+      course: course || null,
+      graduationYear: graduationYear ? Number(graduationYear) : null,
+      institutionName: institutionName || null,
+      fileName: req.file.originalname,
+      sha256Fingerprint,
+      textTokens: pdfProfile.textTokens,
+      chunkFingerprints: pdfProfile.chunkFingerprints,
+      ipfsCID,
+      transactionHash: mintResult.transactionHash,
+      contractAddress: mintResult.contractAddress,
+      issuedAt: mintResult.issuedAt,
+    });
+
+    return res.json({
+      message: 'Certificate pinned to IPFS and minted on Ethereum Sepolia!',
+      sha256Fingerprint,
+      ipfsCID,
+      tokenId: mintResult.tokenId,
+      transactionHash: mintResult.transactionHash,
+      contractAddress: mintResult.contractAddress,
+      issuedAt: mintResult.issuedAt,
+    });
+  } catch (error) {
+    console.error('Issuance Error:', error);
+    return res.status(500).json({
+      error: error.shortMessage || error.message || 'Failed to process certificate.',
+    });
+  } finally {
+    if (filePath && fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+  }
+};
+
+const verifyQrCertificate = async (req, res) => {
+  try {
+    const raw = req.body?.payload !== undefined ? req.body.payload : req.body;
+    const { httpStatus, body } = await verifyQrPayload(raw);
+    return res.status(httpStatus).json(body);
+  } catch (error) {
+    console.error('QR Verification Error:', error);
+    return res.status(500).json({
+      status: 'ERROR',
+      valid: false,
+      message: error.shortMessage || error.message || 'Failed to verify QR code on blockchain.',
+    });
+  }
+};
+
+const verifyPdfCertificate = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        status: 'ERROR',
+        valid: false,
+        message: 'No PDF file uploaded.',
+      });
+    }
+
+    const { httpStatus, body } = await verifyPdfBuffer(req.file.buffer);
+    return res.status(httpStatus).json(body);
+  } catch (error) {
+    console.error('PDF Verification Error:', error);
+    return res.status(500).json({
+      status: 'ERROR',
+      valid: false,
+      message: error.shortMessage || error.message || 'Failed to verify PDF on blockchain.',
+    });
+  }
+};
+
+const revokeCertificate = async (req, res) => {
+  try {
+    const { tokenId } = req.body;
+    if (!tokenId) {
+      return res.status(400).json({ error: 'tokenId is required.' });
+    }
+    const result = await revokeOnChain(tokenId);
+    return res.json({
+      message: `Certificate #${tokenId} revoked on Sepolia.`,
+      ...result,
+    });
+  } catch (error) {
+    console.error('Revocation Error:', error);
+    return res.status(500).json({
+      error: error.shortMessage || error.message || 'Failed to revoke certificate.',
+    });
+  }
 };
 
 module.exports = {
-    issueCertificate
+  issueCertificate,
+  verifyQrCertificate,
+  verifyPdfCertificate,
+  revokeCertificate,
 };
