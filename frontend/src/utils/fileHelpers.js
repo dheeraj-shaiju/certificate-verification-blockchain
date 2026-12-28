@@ -3,7 +3,7 @@
 /**
  * Creates a SHA-256 "fingerprint" of a file.
  * Any change to the PDF, even one character, produces a completely different hash.
- * In Phase II this hash is what would be stored on the blockchain.
+ * The backend calculates it too and compares it when a PDF is verified.
  * Returns null if the browser does not allow hashing (non-HTTPS pages other than localhost).
  */
 export async function sha256Hex(blob) {

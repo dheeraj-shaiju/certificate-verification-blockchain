@@ -89,7 +89,7 @@ export default function CertificateForm({ onIssued }) {
         user.institutionId,
       );
       if (uploadedToIpfs) {
-        showToast(`Certificate ${record.certificateId} issued and stored on IPFS.`);
+        showToast(`Certificate ${record.certificateId} issued${record.tokenId ? ' and recorded on the blockchain' : ' and stored on IPFS'}.`);
       } else {
         showToast(
           `Certificate ${record.certificateId} issued, but saved on this device only. ${backendError}`,

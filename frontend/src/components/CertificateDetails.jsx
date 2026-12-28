@@ -2,6 +2,7 @@
 import { ExternalLink } from 'lucide-react';
 import CopyButton from './CopyButton';
 import { ipfsUrl } from '../services/api';
+import { transactionUrl } from '../utils/explorer';
 import { formatBytes, formatDateTime } from '../utils/formatters';
 
 export default function CertificateDetails({ record }) {
@@ -71,10 +72,37 @@ export default function CertificateDetails({ record }) {
         </dd>
       </div>
       <div className="details-wide">
+        <dt>Blockchain record (Sepolia)</dt>
+        <dd>
+          {record.tokenId ? (
+            <span className="ipfs-row">
+              <span className="code">Token #{record.tokenId}</span>
+              {record.transactionHash && (
+                <a
+                  href={transactionUrl(record.transactionHash)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ipfs-link"
+                >
+                  <ExternalLink size={14} aria-hidden="true" />
+                  View on Etherscan
+                </a>
+              )}
+            </span>
+          ) : (
+            <span className="field-hint">Not on the blockchain</span>
+          )}
+        </dd>
+      </div>
+      <div className="details-wide">
         <dt>Status</dt>
         <dd>
           <span className={record.ipfsCID ? 'status-pill status-ok' : 'status-pill'}>
-            {record.ipfsCID ? 'Stored on IPFS' : 'Saved in this browser'}
+            {record.tokenId
+              ? 'Recorded on blockchain'
+              : record.ipfsCID
+                ? 'Stored on IPFS'
+                : 'Saved in this browser'}
           </span>
         </dd>
       </div>

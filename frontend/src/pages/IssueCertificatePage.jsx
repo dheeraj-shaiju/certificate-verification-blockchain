@@ -4,7 +4,7 @@
  * After issuing: a "Certificate issued" confirmation beside the form, with the QR code.
  */
 import { useState } from 'react';
-import { CheckCircle2, Eye, FilePlus2 } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Eye, FilePlus2 } from 'lucide-react';
 import { useCertificates } from '../context/CertificateContext';
 import { useAuth } from '../context/AuthContext';
 import PageHeader from '../components/PageHeader';
@@ -14,6 +14,7 @@ import CertificateViewer from '../components/CertificateViewer';
 import Spinner from '../components/Spinner';
 import BackendStatus from '../components/BackendStatus';
 import { useBackendStatus } from '../hooks/useBackendStatus';
+import { transactionUrl } from '../utils/explorer';
 
 export default function IssueCertificatePage() {
   const { records, isLoading } = useCertificates();
@@ -54,10 +55,25 @@ export default function IssueCertificatePage() {
               Certificate issued
             </h2>
             <p className="issued-note">
-              {justIssued.ipfsCID
-                ? 'Stored on IPFS. The student can now see it in their account.'
-                : 'Saved on this device only, because the server could not be reached.'}
+              {justIssued.tokenId
+                ? `Stored on IPFS and recorded on the blockchain as token #${justIssued.tokenId}.`
+                : justIssued.ipfsCID
+                  ? 'Stored on IPFS. The student can now see it in their account.'
+                  : 'Saved on this device only, because the server could not be reached.'}
             </p>
+            {justIssued.transactionHash && (
+              <p className="issued-note">
+                <a
+                  href={transactionUrl(justIssued.transactionHash)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ipfs-link"
+                >
+                  <ExternalLink size={14} aria-hidden="true" />
+                  View transaction on Etherscan
+                </a>
+              </p>
+            )}
             <CertificateSlip record={justIssued} showQrDownload>
               <button
                 type="button"

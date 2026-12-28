@@ -25,7 +25,7 @@ import {
   DEFAULT_INSTITUTION_ID,
   getInstitution,
 } from '../utils/constants';
-import { uploadCertificateToIpfs } from '../services/api';
+import { issueOnBlockchain } from '../services/api';
 
 const CertificateContext = createContext(null);
 
@@ -73,7 +73,8 @@ export function CertificateProvider({ children }) {
   /**
    * Issue a new certificate for the admin's college.
    * 1. create a certificate ID and a SHA-256 fingerprint of the PDF
-   * 2. send the PDF to the backend, which stores it on IPFS and returns its CID
+   * 2. send the PDF and details to the backend, which stores the file on IPFS, records it on
+   *    the blockchain, and returns the CID, token ID and transaction
    *    (if the backend is not running, the certificate is still issued, browser-only)
    * 3. keep a copy of the PDF in the browser so it can be viewed quickly and offline
    * Returns { record, uploadedToIpfs, backendError }.
@@ -87,19 +88,25 @@ export function CertificateProvider({ children }) {
     const pdfBlob = new Blob([file], { type: 'application/pdf' });
     const fileHash = await sha256Hex(pdfBlob);
 
-    let ipfsCID = null;
+    let issued = null;
     let backendError = '';
     try {
-      const result = await uploadCertificateToIpfs(file, values.studentId);
+      const result = await issueOnBlockchain(file, {
+        ...values,
+        certificateId,
+        graduationYear: year,
+        institutionName: institution.name,
+      });
       // Both sides hashed the same file, so the fingerprints must match.
       if (fileHash && result.hash && result.hash !== fileHash) {
         throw new Error('The fingerprint from the server does not match this PDF.');
       }
-      ipfsCID = result.cid;
+      issued = result;
     } catch (error) {
       backendError = error.message;
     }
 
+    const ipfsCID = issued?.cid || null;
     await savePdf(certificateId, pdfBlob);
 
     const newRecord = {
@@ -113,7 +120,11 @@ export function CertificateProvider({ children }) {
       fileName: file.name,
       fileSize: file.size,
       fileHash,
-      ipfsCID, // null when the backend was not reachable
+      // These are null when the backend was not reachable.
+      ipfsCID,
+      tokenId: issued?.tokenId || null,
+      transactionHash: issued?.transactionHash || null,
+      contractAddress: issued?.contractAddress || null,
       issuedAt: new Date().toISOString(),
       status: ipfsCID ? IPFS_STATUS : PROTOTYPE_STATUS,
       isSample: false,
