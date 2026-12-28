@@ -6,7 +6,13 @@ import { useRef, useState } from 'react';
 import { FileUp, FileText, X } from 'lucide-react';
 import { formatBytes } from '../utils/formatters';
 
-export default function FileDropzone({ file, onFileSelected, onClear, error }) {
+export default function FileDropzone({
+  file,
+  onFileSelected,
+  onClear,
+  error,
+  hint = 'The signed degree certificate issued by the college.',
+}) {
   const inputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -87,7 +93,7 @@ export default function FileDropzone({ file, onFileSelected, onClear, error }) {
         </p>
       ) : (
         <p id="pdf-hint" className="field-hint">
-          The signed degree certificate issued by the college.
+          {hint}
         </p>
       )}
     </div>

@@ -1,5 +1,5 @@
 /**
- * Layout for pages anyone can open: the landing/login page, About, and "not found".
+ * Layout for pages anyone can open: the landing/login page, Verify, About, and "not found".
  * A simple top bar, the page, and the footer.
  */
 import { Link, NavLink, Outlet } from 'react-router-dom';
@@ -23,6 +23,12 @@ export default function PublicLayout() {
             </span>
           </Link>
           <nav className="public-nav" aria-label="Main navigation">
+            <NavLink
+              to="/verify"
+              className={({ isActive }) => (isActive ? 'top-link active' : 'top-link')}
+            >
+              Verify
+            </NavLink>
             <NavLink
               to="/about"
               className={({ isActive }) => (isActive ? 'top-link active' : 'top-link')}

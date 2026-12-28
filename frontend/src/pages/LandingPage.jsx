@@ -3,6 +3,7 @@
  * Signed-out visitors see a short introduction and the login box.
  * Signed-in users are sent straight to their dashboard.
  */
+import { ShieldCheck } from 'lucide-react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth, homePathFor } from '../context/AuthContext';
 import LoginCard from '../components/LoginCard';
@@ -22,7 +23,7 @@ export default function LandingPage() {
   return (
     <div className="landing">
       <div className="landing-intro">
-        <p className="landing-kicker">For colleges and students</p>
+        <p className="landing-kicker">For colleges, students and employers</p>
         <h1 className="landing-title">Certificate Verification System Using Blockchain</h1>
         <p className="landing-lede">
           One place where any college issues degree certificates with a unique ID and a digital
@@ -32,9 +33,15 @@ export default function LandingPage() {
 
         <LandingIllustration />
 
-        <Link to="/about" className="landing-link">
-          Learn how CertVerify works
-        </Link>
+        <div className="landing-links">
+          <Link to="/verify" className="btn btn-primary">
+            <ShieldCheck size={16} aria-hidden="true" />
+            Verify a certificate
+          </Link>
+          <Link to="/about" className="landing-link">
+            Learn how CertVerify works
+          </Link>
+        </div>
       </div>
 
       <LoginCard />

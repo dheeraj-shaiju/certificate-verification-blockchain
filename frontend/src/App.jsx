@@ -5,6 +5,7 @@
  *   /             -> LandingPage (introduction + login)
  *   /login        -> LandingPage (same page; protected pages send visitors here)
  *   /about        -> AboutPage (what CertVerify does)
+ *   /verify       -> VerifyPage (employers check a certificate, no login)
  *
  * Signed-in pages (sidebar layout):
  *   /admin        -> AdminDashboard        (admin only)
@@ -23,6 +24,7 @@ import AboutPage from './pages/AboutPage';
 import AdminDashboard from './pages/AdminDashboard';
 import IssueCertificatePage from './pages/IssueCertificatePage';
 import StudentDashboard from './pages/StudentDashboard';
+import VerifyPage from './pages/VerifyPage';
 import NotFound from './pages/NotFound';
 
 export default function App() {
@@ -36,6 +38,7 @@ export default function App() {
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<LandingPage />} />
                 <Route path="/about" element={<AboutPage />} />
+                <Route path="/verify" element={<VerifyPage />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
 

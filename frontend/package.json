@@ -1,7 +1,7 @@
 {
   "name": "cert-verify-frontend",
   "private": true,
-  "version": "0.9.0",
+  "version": "0.10.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,7 @@
   "dependencies": {
     "idb-keyval": "6.3.0",
     "jspdf": "4.2.1",
+    "jsqr": "1.4.0",
     "lucide-react": "0.460.0",
     "qrcode.react": "4.2.0",
     "react": "18.3.1",
